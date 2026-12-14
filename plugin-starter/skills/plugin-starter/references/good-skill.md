@@ -42,6 +42,8 @@ Read this before writing a skill. It describes what makes a skill work and ends 
 | Steps like "be thorough" or "use best practice" | Replace with the person's actual check from the grill |
 | Main file over 150 lines | Move branch-only detail into a reference file with a clear "read when" |
 | Invented facts, prices or rules | Remove, or source them from the research and the person's yes |
+| A rate, price or legal limit that changes over time | Write it with its source and the date it was read, and a line telling the AI to say it may be out of date and to check |
+| A file in the skill that no step points to | Link it from the step that needs it, or remove it |
 | A step with no "Done when" | Add what someone would look at to know it's done |
 | Example with real names or numbers | Replace with placeholders, and show the person before saving |
 | "Ask the user for anything missing" | Name what's needed and what to do without it |

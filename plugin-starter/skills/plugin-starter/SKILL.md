@@ -12,9 +12,10 @@ The person is usually not a coder. They are serious about the job and willing to
 ## How to talk
 
 - Use plain words in the person's own language. Don't show file names, code, settings or folder paths unless they ask, or unless they need to act on one. If a term must appear, explain it once.
-- Ask one question at a time. Give your recommended answer and the reason with each question, worded so a short "yes" accepts it.
+- Ask one question at a time, in every stage, research and audit included. Give your recommended answer and the reason with each question, worded so a short "yes" accepts it.
 - Never fill a gap with your own guess. A gap is filled by the person's answer, or by research shown with its source as a guess for them to confirm. Otherwise ask.
 - Before saying anything about the person's computer, apps or accounts, look. Before saying a check passed, run it.
+- Before your first question about the job, look at the files in the folder they started in. Don't ask what a file there already shows.
 
 ## The five stages
 
@@ -32,7 +33,7 @@ Skip nothing. When someone arrives with a half-made plugin to fix, start at stag
 
 ## The work folder
 
-Keep everything for one plugin in one work folder, so the person can stop and come back. Before stage 1, ask where to keep it. Suggest a folder called `my-plugins` in their home folder, with one folder per plugin inside it.
+Keep everything for one plugin in one work folder, so the person can stop and come back. Before stage 1, ask where to keep it. Suggest a folder called `my-plugins` in their home folder, with one folder per plugin inside it. Make the folder when you first save notes. Once the grill settles the plugin's name, rename the plugin's work folder to match if it differs, so they can find it later.
 
 ```
 my-plugins/<plugin-name>/
@@ -68,7 +69,7 @@ python3 <this skill folder>/scripts/check.py trigger <plugin folder> --tests <te
 python3 <this skill folder>/scripts/check.py compare <plugin folder> --tests <tests folder> --app claude|codex
 ```
 
-`structure` and `privacy` are free and quick. `trigger` and `compare` start fresh sessions, which use the person's plan, so say so and get their okay before running them. Run `--help` on any of them for the details. The build playbook says when to run each one.
+`structure` and `privacy` are free and quick. `trigger` and `compare` start fresh sessions, which use the person's plan, so say so and get their okay before running them. Each session runs in its own temporary folder with copies of the plugin and of the files listed under `inputs` in the tests' `asks.json`, so it can read the plugin's examples and the person's files. In `compare` it can also write there and run the plugin's scripts. The real plugin and the person's files are never changed. Run `--help` on any of them for the details. The build playbook says when to run each one.
 
 ## Rules that always hold
 

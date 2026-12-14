@@ -58,7 +58,8 @@ Read [the house style](references/style.md) before writing.
 
 def make_good(root, name="weekly-update"):
     p = os.path.join(root, name)
-    manifest = {"name": name, "version": "0.1.0", "description": "Writes the weekly client update."}
+    manifest = {"name": name, "version": "0.1.0", "description": "Writes the weekly client update.",
+                "author": {"name": "Test Person"}}
     write(os.path.join(p, ".claude-plugin", "plugin.json"), json.dumps(manifest))
     codex = dict(manifest, skills="./skills/", interface={"displayName": "Weekly Update"})
     write(os.path.join(p, ".codex-plugin", "plugin.json"), json.dumps(codex))
@@ -101,10 +102,18 @@ def fake_apps(tmp):
     bin_dir = os.path.join(tmp, "fakebin")
     os.makedirs(bin_dir)
     claude = r'''#!/usr/bin/env python3
-import json, sys
+import json, os, sys
 args = sys.argv[1:]
 prompt = args[args.index("-p") + 1]
 loaded = "--plugin-dir" in args
+log = os.environ.get("FAKE_LOG")
+if log:
+    pdir = args[args.index("--plugin-dir") + 1] if loaded else ""
+    if pdir:
+        open(os.path.join(pdir, "written-by-session.txt"), "w").write("x")
+    with open(log, "a") as f:
+        f.write(json.dumps({"args": args, "cwd": os.path.realpath(os.getcwd()), "files": sorted(os.listdir(".")),
+                            "plugin_dir": pdir}) + "\n")
 if loaded and "invoice" in prompt.lower():
     print(json.dumps({"type": "assistant", "message": {"content": [
         {"type": "tool_use", "name": "Skill", "input": {"skill": "weekly-update:weekly-update"}}]}}))
@@ -193,6 +202,12 @@ def main():
         structure_case(tmp, "no version",
                        lambda p: edit_json(os.path.join(p, ".claude-plugin", "plugin.json"), version=""),
                        "has no version")
+        structure_case(tmp, "no author",
+                       lambda p: edit_json(os.path.join(p, ".claude-plugin", "plugin.json"), author=None),
+                       "has no author name", expect_exit=0)
+        structure_case(tmp, "a file nothing points to",
+                       lambda p: write(os.path.join(p, "skills", "weekly-update", "examples", "old.md"), "Old example.\n"),
+                       "examples/old.md: nothing in the skill points to it", expect_exit=0)
         structure_case(tmp, "a reserved name",
                        lambda p: [edit_json(os.path.join(p, f, "plugin.json"), name="claude-helper")
                                   for f in (".claude-plugin", ".codex-plugin")],
@@ -378,6 +393,43 @@ def main():
             check("compare's 'without' run really runs without the plugin", with_md == "Reply without plugin", with_md)
         check("test sessions leave no temporary folders behind", leftover_temp_dirs() == before,
               str(leftover_temp_dirs() - before))
+
+        # sessions get the inputs and a copy of the plugin they can read; compare may also write and run scripts
+        scripted = make_good(os.path.join(tmp, "scripted"))
+        write(os.path.join(scripted, "skills", "weekly-update", "scripts", "count.py"), "print(1)\n")
+        write(os.path.join(scripted, "skills", "weekly-update", "SKILL.md"),
+              GOOD_SKILL + "\nRun scripts/count.py to count the clients.\n")
+        inp_tests = os.path.join(tmp, "tests-inputs")
+        write_asks(inp_tests)
+        write(os.path.join(inp_tests, "friday-notes.txt"), "Acme: invoices sent.\n")
+        edit_json(os.path.join(inp_tests, "asks.json"), inputs=["friday-notes.txt"])
+        log = os.path.join(tmp, "fake-log.jsonl")
+        lenv = dict(env, FAKE_LOG=log)
+        run("compare", scripted, "--tests", inp_tests, "--app", "claude", env=lenv)
+        run("trigger", scripted, "--tests", inp_tests, "--app", "claude", env=lenv)
+        calls = [json.loads(line) for line in open(log)]
+        compare_calls, trigger_calls = calls[:2], calls[2:]
+        check("every session gets a copy of the inputs",
+              len(calls) == 8 and all("friday-notes.txt" in c["files"] for c in calls), str(calls)[:500])
+        with_calls = [c for c in calls if c["plugin_dir"]]
+        check("sessions load a copy of the plugin inside their own folder",
+              len(with_calls) == 7 and all(c["plugin_dir"].startswith(c["cwd"] + os.sep) for c in with_calls),
+              str(with_calls)[:500])
+        check("the real plugin is not changed by a session",
+              not os.path.exists(os.path.join(scripted, "written-by-session.txt")))
+        script_path = os.path.join(with_calls[0]["plugin_dir"], "skills", "weekly-update", "scripts", "count.py")
+        cw = compare_calls[0]["args"]
+        check("compare's plugin run may write in its folder and run the plugin's scripts",
+              "acceptEdits" in cw and "Read" in cw and ("Bash(python3 %s:*)" % script_path) in cw, str(cw))
+        check("compare's run without the plugin gets no script rules",
+              not any(a.startswith("Bash(") for a in compare_calls[1]["args"]) and "--plugin-dir" not in compare_calls[1]["args"],
+              str(compare_calls[1]["args"]))
+        check("trigger sessions may read but not write or run scripts",
+              all("acceptEdits" not in c["args"] and "Read" in c["args"] and not any(a.startswith("Bash(") for a in c["args"])
+                  for c in trigger_calls), str(trigger_calls[0]["args"]))
+        edit_json(os.path.join(inp_tests, "asks.json"), inputs=["missing.txt"])
+        code, out = run("compare", scripted, "--tests", inp_tests, "--app", "claude", env=lenv)
+        check("compare refuses an input file that doesn't exist", code == 2 and "doesn't exist" in out, out)
 
         code, out = run("trigger", good, "--tests", os.path.join(tmp, "tests-claude"), "--app", "claude",
                         "--dry-run", env=dict(os.environ, PATH=""))

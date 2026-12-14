@@ -35,8 +35,16 @@ Done when: the plugin shows in both the command line and the desktop app, and va
 For each job in `tests/jobs/`:
 
 1. Make `~/plugin-starter-test/work/<job number>/`, save the job's sample files there, and `cd` into it.
-2. Start the conversation: `claude -p "<opening message>" --output-format json`. Note the `session_id`.
-3. Read the reply. Answer as the tester from the job file, briefly, with `claude -p --resume <session_id> "<answer>" --output-format json`. For questions the file doesn't cover, answer in character in one line or accept the suggested answer.
+2. Start the conversation: `claude -p "<opening message>" --output-format json --allowedTools "$PS_TOOLS" < /dev/null`. Note the `session_id`.
+3. Read the reply. Answer as the tester from the job file, briefly, with `claude -p --resume <session_id> "<answer>" --output-format json --allowedTools "$PS_TOOLS" < /dev/null`. For questions the file doesn't cover, answer in character in one line or accept the suggested answer.
+
+   Set the tool list once per shell. A `-p` session can't ask for permission, so anything not on it is refused. Delete is left off on purpose:
+
+   ```
+   PS_TOOLS="Read Write Edit Glob Grep WebSearch WebFetch Bash(ls:*) Bash(mkdir:*) Bash(mv:*) Bash(python3:*) Bash(claude:*) Bash(cat:*) Bash(cp:*) Bash(test:*) Bash(find:*) Bash(wc:*)"
+   ```
+
+   If a reply comes back empty ("No messages returned from query"), the session usually kept working. Send one turn: "Your last reply didn't come through. Where are we?"
 4. Say yes to the plan, to the side-by-side run, to the trigger test and to the test install. When Plugin Starter installs the made plugin, let it, then remove that plugin straight after the job.
 5. Stop when Plugin Starter sends its hand-off message, or for job 09 when it stops without building.
 
@@ -77,6 +85,6 @@ claude plugin uninstall plugin-starter@plugin-starter
 claude plugin marketplace remove plugin-starter
 ```
 
-Uninstall every made plugin and remove any catalog Plugin Starter created (for example `my-plugins`). Copy `results.md` somewhere Israel can read it (paste it into the session's final message), then delete `~/plugin-starter-test/` and any `plugin-starter-test-*` folders left in the temp folder.
+Uninstall every made plugin and remove any catalog Plugin Starter created (for example `my-plugins`). Delete their leftover caches under `~/.claude/plugins/cache/` (`my-plugins`, `plugin-starter`) and the session history folders the test sessions left in `~/.claude/projects/` (names containing `plugin-starter-test` or `my-plugins`). Copy `results.md` somewhere Israel can read it (paste it into the session's final message), then delete `~/plugin-starter-test/` and any `plugin-starter-test-*` folders left in the temp folder.
 
 Done when: `claude plugin list` (or `/plugin` in a session) shows none of these plugins, the folders are gone, and the final message lists what was removed.
