@@ -16,6 +16,12 @@ Commands:
   compare PLUGIN --tests DIR --app claude|codex [--dry-run] [--timeout S]
       Runs DIR/asks.json's real_request in two fresh sessions, with and without
       the plugin, and saves both replies for the person to judge. Uses their plan.
+
+  Each session runs in a new temporary folder that holds a copy of the files
+  listed in asks.json's optional "inputs" (paths relative to DIR), and, for a
+  run with the plugin, a copy of the plugin. The session may read files there.
+  In compare it may also write there and run the plugin's own scripts. It can't
+  change the real plugin or the person's files. The folder is deleted after.
   fired TRANSCRIPT --skill NAME --app claude|codex
       Says whether a saved session transcript shows the skill starting.
 
@@ -153,6 +159,25 @@ def done_when_problems(text, rel):
     return out
 
 
+def unused_file_problems(skill_dir, plugin_root):
+    """A file in the skill that no other file in the skill mentions is never
+    opened, so it only adds weight. SKILL.md and agents/openai.yaml are always used."""
+    files = [p for p in walk_files(skill_dir)
+             if os.path.basename(p) not in JUNK_NAMES and not p.endswith(JUNK_SUFFIXES)]
+    texts = {p: read_text(p) for p in files if p.lower().endswith(TEXT_SUFFIXES)}
+    out = []
+    for path in files:
+        rel_skill = os.path.relpath(path, skill_dir).replace(os.sep, "/")
+        if rel_skill in ("SKILL.md", "agents/openai.yaml"):
+            continue
+        base = os.path.basename(path)
+        mentioned = any(rel_skill in text or base in text for other, text in texts.items() if other != path)
+        if not mentioned:
+            out.append(("warning", os.path.relpath(path, plugin_root),
+                        "nothing in the skill points to it, so it is never opened; link it from a step or remove it"))
+    return out
+
+
 def check_skill(skill_dir, plugin_root, problems):
     rel_dir = os.path.relpath(skill_dir, plugin_root)
     skill_md = os.path.join(skill_dir, "SKILL.md")
@@ -189,6 +214,7 @@ def check_skill(skill_dir, plugin_root, problems):
         problems.append(("warning", rel, "is %d lines; aim for under about 150 and move detail into reference files" % n_lines))
     if not os.path.isfile(os.path.join(skill_dir, "agents", "openai.yaml")):
         problems.append(("warning", rel_dir, "has no agents/openai.yaml, so Codex shows no display name for it"))
+    problems.extend(unused_file_problems(skill_dir, plugin_root))
     for path in walk_files(skill_dir):
         if not path.endswith(".md"):
             continue
@@ -239,6 +265,9 @@ def structure(plugin, published=False):
         versions.add(v)
         if not data.get("description"):
             problems.append(("warning", label, "has no description"))
+        author = data.get("author")
+        if not (isinstance(author, dict) and author.get("name")):
+            problems.append(("warning", label, "has no author name; app validators warn about it"))
         if data.get("dependencies"):
             problems.append(("error", label, "lists dependencies; a made plugin must work on its own"))
         if data.get("mcpServers") or data.get("hooks"):
@@ -411,27 +440,68 @@ def final_reply(transcript_text, app):
     return reply
 
 
-def session_command(app, prompt, plugin, with_plugin, max_turns):
+SCRIPT_RUNNERS = {".py": ("python3", "python"), ".sh": ("bash", "sh"), ".js": ("node",)}
+
+
+def script_rules(plugin_copy):
+    """One allow rule per script in the plugin copy, for each usual way to run it.
+    A rule for a folder doesn't match the files inside it, so each file gets its own."""
+    rules = []
+    for skill in plugin_skill_dirs(plugin_copy):
+        scripts = os.path.join(skill, "scripts")
+        if not os.path.isdir(scripts):
+            continue
+        for path in walk_files(scripts):
+            ext = os.path.splitext(path)[1]
+            for runner in SCRIPT_RUNNERS.get(ext, ()):
+                rules.append("Bash(%s %s:*)" % (runner, path))
+            rules.append("Bash(%s:*)" % path)
+    return rules
+
+
+def session_command(app, prompt, plugin, with_plugin, max_turns, can_write=False):
+    """plugin is the copy inside the session's own folder. Sessions may read
+    there; with can_write they may also write there and run the plugin's scripts."""
     if app == "claude":
         cmd = ["claude", "-p", prompt, "--output-format", "stream-json", "--verbose",
                "--max-turns", str(max_turns)]
+        if can_write:
+            cmd += ["--permission-mode", "acceptEdits"]
         if with_plugin:
             cmd += ["--plugin-dir", plugin]
+        allowed = ["Read", "Glob", "Grep"]
+        if with_plugin and can_write:
+            allowed += script_rules(plugin)
+        cmd += ["--allowedTools"] + allowed
         return cmd
-    return ["codex", "exec", "--json", "--skip-git-repo-check", "--sandbox", "read-only", prompt]
+    sandbox = "workspace-write" if can_write else "read-only"
+    return ["codex", "exec", "--json", "--skip-git-repo-check", "--sandbox", sandbox, prompt]
 
 
-def run_session(app, prompt, plugin, skill_dirs, with_plugin, timeout, max_turns, dry_run):
-    """Runs one fresh session in a new empty folder, which is deleted after."""
-    tmp = tempfile.mkdtemp(prefix="plugin-starter-test-")
+def run_session(app, prompt, plugin, skill_dirs, with_plugin, timeout, max_turns, dry_run,
+                inputs=(), can_write=False):
+    """Runs one fresh session in a new folder holding copies of the inputs and,
+    with the plugin, a copy of the plugin. The folder is deleted after."""
+    tmp = os.path.realpath(tempfile.mkdtemp(prefix="plugin-starter-test-"))
     try:
+        for src in inputs:
+            dest = os.path.join(tmp, os.path.basename(src.rstrip(os.sep)))
+            if os.path.isdir(src):
+                shutil.copytree(src, dest)
+            else:
+                shutil.copy2(src, dest)
+        plugin_copy = plugin
+        if app == "claude" and with_plugin:
+            # A copy inside the session's folder can be read, and changed without touching the real plugin.
+            plugin_copy = os.path.join(tmp, ".plugin-under-test", os.path.basename(plugin.rstrip(os.sep)))
+            shutil.copytree(plugin, plugin_copy)
         if app == "codex" and with_plugin:
-            # Codex finds skills in <repo root>/.agents/skills, so the empty folder is made a repo.
+            # Codex finds skills in <repo root>/.agents/skills, so the folder is made a repo.
             for d in skill_dirs:
                 shutil.copytree(d, os.path.join(tmp, ".agents", "skills", os.path.basename(d)))
             if shutil.which("git"):
                 subprocess.run(["git", "init", "-q", tmp], check=False)
-        cmd = session_command(app, prompt, plugin, with_plugin, max_turns)
+        cmd = session_command(app, prompt, plugin_copy, with_plugin, max_turns, can_write)
         if dry_run:
             return {"command": cmd, "transcript": "", "error": None}
         try:
@@ -457,6 +527,16 @@ def load_asks(tests_dir):
             return None, "%s needs exactly %d entries in '%s'" % (path, n, key)
     if not asks.get("skill"):
         return None, "%s needs the skill's name in 'skill'" % path
+    inputs = asks.get("inputs", [])
+    if not isinstance(inputs, list):
+        return None, "%s: 'inputs' must be a list of file paths" % path
+    resolved = []
+    for item in inputs:
+        full = os.path.abspath(os.path.join(tests_dir, os.path.expanduser(str(item))))
+        if not os.path.exists(full):
+            return None, "%s: input '%s' doesn't exist" % (path, item)
+        resolved.append(full)
+    asks["_inputs"] = resolved
     return asks, None
 
 
@@ -533,7 +613,8 @@ def cmd_trigger(a):
     rows = []
     for kind, key in (("ask", "should_start"), ("near-miss", "should_not_start")):
         for i, prompt in enumerate(asks[key], start=1):
-            r = run_session(a.app, prompt, plugin, skill_dirs, True, a.timeout, 4, a.dry_run)
+            r = run_session(a.app, prompt, plugin, skill_dirs, True, a.timeout, 4, a.dry_run,
+                            inputs=asks["_inputs"])
             fired = skill_fired(r["transcript"], asks["skill"], a.app)
             if a.dry_run:
                 print("would run: %s" % " ".join(r["command"]))
@@ -579,7 +660,8 @@ def cmd_compare(a):
     if not a.dry_run:
         os.makedirs(out_dir)
     for label, with_plugin in (("with", True), ("without", False)):
-        r = run_session(a.app, asks["real_request"], plugin, skill_dirs, with_plugin, a.timeout, 15, a.dry_run)
+        r = run_session(a.app, asks["real_request"], plugin, skill_dirs, with_plugin, a.timeout, 15, a.dry_run,
+                        inputs=asks["_inputs"], can_write=True)
         if a.dry_run:
             print("would run (%s plugin): %s" % (label, " ".join(r["command"])))
             continue

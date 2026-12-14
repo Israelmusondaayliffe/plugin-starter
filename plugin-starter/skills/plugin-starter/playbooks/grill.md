@@ -56,7 +56,8 @@ You bring these from the research and from what you've seen in their files. Put 
 
 - **When to start and when not to.** What would they type when they want this job done? Get three ways they'd actually say it, one of them without the job's usual words. Then get three requests that sound close but are a different job, where the plugin should stay out of the way. These become the trigger test in the build stage.
 - **Examples.** Which one or two real past results should the plugin learn from? Remove names, numbers and private details, and show them the cleaned version before saving it.
-- **Name.** A short name for the plugin, in lowercase words joined by hyphens, like `proposal-writer`.
+- **Name.** A short name for the plugin, in lowercase words joined by hyphens, like `proposal-writer`. If the work folder has a different name, rename it to match now.
+- **Author.** The name to put on the plugin: theirs, or a short name they choose.
 - **Publishing.** Do they want to share or publish it? The answer decides whether there's a README and a licence. The default is a plugin for their own use.
 - **Exact work.** Is there any step that must be exactly the same every time, like a calculation, a file conversion or a count? Only then is a script worth adding, and only with their okay.
 

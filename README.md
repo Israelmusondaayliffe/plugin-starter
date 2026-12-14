@@ -36,7 +36,7 @@ Then open `/plugins` in the CLI, or the Plugins tab in the desktop app, and inst
 - Claude Code or Codex, on a plan that includes it.
 - Python 3.9 or newer for the checks. Nothing else is installed.
 
-The trigger test and the side-by-side comparison start fresh sessions, which uses your plan. Plugin Starter asks before running either.
+The trigger test and the side-by-side comparison start fresh sessions, which uses your plan. Plugin Starter asks before running either. Each session works in its own temporary folder, on copies of the plugin and of your files, so your real files are never changed.
 
 ## What a made plugin looks like
 

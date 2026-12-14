@@ -15,12 +15,13 @@ Write the plugin into `<work folder>/<plugin-name>/`, following the plan and the
 - Put the cleaned examples in an `examples/` folder inside the skill, and point to them from the steps that need them.
 - Use no app names in the skill. Where a step works differently in Claude Code and Codex, add a short note saying how.
 - Add a script only if the plan has one.
+- Every file in the skill must be pointed to by a step. If you move an example into the main file, remove the old file.
 
-Done when: every step in the plan appears in the skill, and every line of the skill comes from the plan.
+Done when: every step in the plan appears in the skill, every line of the skill comes from the plan, and every file in it is used.
 
 ### 2. Make the setup files
 
-Make the setup files for both apps, exactly as [../references/packaging.md](../references/packaging.md) shows. Start the version at 0.1.0. Add a README and a licence only if they're publishing or sharing.
+Make the setup files for both apps, exactly as [../references/packaging.md](../references/packaging.md) shows, with the author's name they gave. Start the version at 0.1.0. Add a README and a licence only if they're publishing or sharing.
 
 Done when: both setup files exist and name the plugin the same way.
 
@@ -48,12 +49,15 @@ Write `tests/asks.json` from the grill:
 {
   "skill": "<skill name>",
   "real_request": "<the request from the audit>",
+  "inputs": ["<copy of a file the request works from>"],
   "should_start": ["<ask 1>", "<ask 2>", "<ask 3, with none of the job's usual words>"],
   "should_not_start": ["<near-miss 1>", "<near-miss 2>", "<near-miss 3>"]
 }
 ```
 
-Done when: `tests/asks.json` has one real request, three asks and three near-misses, all from the grill.
+Copy the files the request works from into `tests/` and list them under `inputs`, by name. Each test session gets its own copy, so the real files are never touched. Leave `inputs` out if the request needs no files. The real request must hold every fact the plugin needs to finish, so the test shows a result and not a question.
+
+Done when: `tests/asks.json` has one complete real request with its input files, three asks and three near-misses, all from the grill.
 
 ### 6. Run the side-by-side test
 
@@ -61,13 +65,15 @@ Tell them this starts two fresh sessions, which uses their plan, and get their o
 
 Show them both results, the one with the plugin and the one without, and ask which is better and what's still missing. Their judgment decides. If the plugin's result isn't better, go back to the grill for what's missing, then rebuild.
 
+If a session couldn't open a file or run a step, read its saved transcript. A tool the session wasn't allowed to use is a fault in the test, not in the plugin: tell the person, and don't change the plugin to get round it.
+
 Done when: they said the plugin's result is better.
 
 ### 7. Run the trigger test
 
 Tell them this starts six fresh sessions, which uses their plan, and get their okay. Then run `CHECK trigger <plugin folder> --tests <tests folder> --app <claude or codex>`.
 
-It passes when the plugin started on at least 2 of the 3 asks and on none of the 3 near-misses. Code counts this from the sessions, not you.
+It passes when the plugin started on at least 2 of the 3 asks and on none of the 3 near-misses. Code counts this from the sessions, not you. Tell them the counts in plain words, such as "it started on 3 of your 3 asks and on none of the 3 near-misses".
 
 If it fails, rewrite only the description, show them the new one, and run it again. Do this up to three times. If it still fails, tell them plainly that it may not start on its own every time, and show them how to start it by name. Don't keep rewriting.
 
@@ -75,17 +81,17 @@ Done when: the trigger test passed, or three rewrites were tried and they know h
 
 ### 8. Rerun the checks
 
-Rerun the structure and privacy checks, because the description or files may have changed.
+Rerun the structure and privacy checks, because the description or files may have changed. If the skill changed in any way after the trigger test, run the trigger test again too, with their okay, so its result describes the plugin they'll install.
 
-Done when: both pass on the final plugin.
+Done when: both checks pass on the final plugin, and the last trigger test ran on that same plugin.
 
 ### 9. Install it, with their okay
 
 Ask whether to install it in the app they use now, and say what that changes on their computer. Install only after their yes, as [../references/packaging.md](../references/packaging.md) shows. Then start a new session and check that the plugin is there.
 
-Remove any test copies and temporary files you made. The test kit and results stay in `tests/`, outside the plugin.
+Remove any test copies and temporary files you made. The test kit and results stay in `tests/`, outside the plugin. If something couldn't be removed, say exactly what is left and where.
 
-Done when: they confirmed the plugin shows in a new session, and no test copies are left.
+Done when: they confirmed the plugin shows in a new session, and no test copies are left, or they know what is.
 
 ### 10. Hand it over
 
@@ -94,7 +100,7 @@ Send a short hand-off message:
 - What the plugin does, in one sentence.
 - How to start it by name: in Claude Code, type `/<plugin-name>:<skill-name>`. In Codex, type `$<skill-name>` in the command line, or `@` and its name in the desktop app.
 - One line: "Use it on your next three real jobs, then come back to me with what went wrong and I'll fix it."
-- Ask whether they want to publish or share it. If they do, help them: add a README with install steps for both apps (plus team notes if it's for work), ask which licence they want (suggest MIT, which lets anyone use it with credit), and walk them through it. Making it public is their step, done only after their yes.
+- If the grill already settled publishing, don't ask again: say it's set up for their own use and they can ask later. Otherwise ask whether they want to publish or share it. If they do, help them: add a README with install steps for both apps (plus team notes if it's for work), ask which licence they want (suggest MIT, which lets anyone use it with credit), and walk them through it. Making it public is their step, done only after their yes.
 
 Done when: the hand-off message is sent.
 

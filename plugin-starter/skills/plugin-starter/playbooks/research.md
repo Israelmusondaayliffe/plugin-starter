@@ -37,6 +37,8 @@ Done when: `notes.md` has a Research section with each finding, its source and d
 
 Search for existing plugins, skills or built-in features for this job. If one does it well, tell the person plainly and let them choose whether to go on. Learn from any you find, but copy nothing.
 
+Don't recommend building a plugin yet. Whether it's worth it is decided after the audit shows what the AI already does without one.
+
 Done when: you've told them what already exists, or that you found nothing, with where you looked.
 
 ## Save
