@@ -1,0 +1,28 @@
+{
+  "name": "plugin-starter",
+  "version": "0.1.0",
+  "description": "Turn a job you do again and again into a plugin of your own. It researches the job, reads your files, interviews you in depth one question at a time, plans with you, then builds and tests a lean plugin for Claude Code and Codex.",
+  "author": {
+    "name": "Israel Ayliffe"
+  },
+  "homepage": "https://github.com/Israelmusondaayliffe/plugin-starter",
+  "repository": "https://github.com/Israelmusondaayliffe/plugin-starter",
+  "license": "MIT",
+  "keywords": ["plugins", "skills", "interview", "build", "non-coders"],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Plugin Starter",
+    "shortDescription": "Build your own plugin, properly",
+    "longDescription": "Turns a job you do again and again into a plugin of your own. Researches how the job is done well, reads your files, interviews you in depth one question at a time, writes a plan for your yes, then builds a lean plugin, checks its layout and privacy, tests that it starts when it should and stays quiet when it shouldn't, and installs it only when you say so.",
+    "developerName": "Israel Ayliffe",
+    "category": "Productivity",
+    "capabilities": ["Read", "Write"],
+    "defaultPrompt": [
+      "Help me turn a job I keep doing into a plugin",
+      "I want a skill that writes my weekly client update",
+      "Fix the plugin I made last month"
+    ],
+    "composerIcon": "./assets/icon.svg",
+    "logo": "./assets/icon.svg"
+  }
+}

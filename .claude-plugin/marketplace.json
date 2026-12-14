@@ -1,0 +1,11 @@
+{
+  "name": "plugin-starter",
+  "owner": { "name": "Israel Ayliffe" },
+  "plugins": [
+    {
+      "name": "plugin-starter",
+      "source": "./plugin-starter",
+      "description": "Turn a job you do again and again into a plugin of your own: research, in-depth interview, plan, build and tests."
+    }
+  ]
+}

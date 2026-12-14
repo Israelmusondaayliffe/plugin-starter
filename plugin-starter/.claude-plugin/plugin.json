@@ -1,0 +1,10 @@
+{
+  "name": "plugin-starter",
+  "version": "0.1.0",
+  "description": "Turn a job you do again and again into a plugin of your own. It researches the job, reads your files, interviews you in depth one question at a time, plans with you, then builds and tests a lean plugin for Claude Code and Codex.",
+  "author": { "name": "Israel Ayliffe" },
+  "homepage": "https://github.com/Israelmusondaayliffe/plugin-starter",
+  "repository": "https://github.com/Israelmusondaayliffe/plugin-starter",
+  "license": "MIT",
+  "keywords": ["plugins", "skills", "interview", "build", "non-coders"]
+}

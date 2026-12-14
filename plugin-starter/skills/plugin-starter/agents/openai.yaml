@@ -1,0 +1,6 @@
+interface:
+  display_name: "Plugin Starter"
+  short_description: "Research, interview, plan, build and test a plugin of your own"
+  default_prompt: "Use $plugin-starter to turn a job I keep doing into a plugin."
+policy:
+  allow_implicit_invocation: true
