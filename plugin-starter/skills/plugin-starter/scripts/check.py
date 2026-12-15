@@ -459,6 +459,10 @@ def script_rules(plugin_copy):
     return rules
 
 
+# Extra command-line settings passed to every test session, such as a model choice.
+APP_ARGS = []
+
+
 def session_command(app, prompt, plugin, with_plugin, max_turns, can_write=False):
     """plugin is the copy inside the session's own folder. Sessions may read
     there; with can_write they may also write there and run the plugin's scripts."""
@@ -472,10 +476,10 @@ def session_command(app, prompt, plugin, with_plugin, max_turns, can_write=False
         allowed = ["Read", "Glob", "Grep"]
         if with_plugin and can_write:
             allowed += script_rules(plugin)
-        cmd += ["--allowedTools"] + allowed
+        cmd += APP_ARGS + ["--allowedTools"] + allowed
         return cmd
     sandbox = "workspace-write" if can_write else "read-only"
-    return ["codex", "exec", "--json", "--skip-git-repo-check", "--sandbox", sandbox, prompt]
+    return ["codex", "exec", "--json", "--skip-git-repo-check", "--sandbox", sandbox] + APP_ARGS + [prompt]
 
 
 def run_session(app, prompt, plugin, skill_dirs, with_plugin, timeout, max_turns, dry_run,
@@ -716,6 +720,9 @@ def main(argv=None):
         s.add_argument("--app", required=True, choices=("claude", "codex"))
         s.add_argument("--timeout", type=int, default=300, help="seconds per session (default 300)")
         s.add_argument("--dry-run", action="store_true", help="print the commands without starting sessions")
+        s.add_argument("--app-arg", action="append", default=[], metavar="ARG",
+                       help="extra setting for every test session, repeatable; for example "
+                            "--app-arg=-m --app-arg=<model> to pick the model")
         s.set_defaults(func=func)
 
     s = sub.add_parser("fired", help="did a saved transcript show the skill starting?")
@@ -725,6 +732,7 @@ def main(argv=None):
     s.set_defaults(func=cmd_fired)
 
     a = p.parse_args(argv)
+    APP_ARGS[:] = getattr(a, "app_arg", [])
     return a.func(a)
 
 

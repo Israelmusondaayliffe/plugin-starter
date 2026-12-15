@@ -435,6 +435,11 @@ def main():
                         "--dry-run", env=dict(os.environ, PATH=""))
         check("dry run prints the commands without starting sessions",
               code == 0 and out.count("would run:") == 6 and "--plugin-dir" in out, out)
+        code, out = run("trigger", good, "--tests", os.path.join(tmp, "tests-codex"), "--app", "codex",
+                        "--dry-run", "--app-arg=-m", "--app-arg=test-model", env=dict(os.environ, PATH=""))
+        lines = [l for l in out.splitlines() if l.startswith("would run:")]
+        check("extra app settings reach every Codex session, before the request",
+              code == 0 and len(lines) == 6 and all(" -m test-model " in l for l in lines), out)
         code, out = run("trigger", good, "--tests", os.path.join(tmp, "tests-claude"), "--app", "codex",
                         env=dict(os.environ, PATH=""))
         check("trigger says plainly when the app isn't installed", code == 3 and "isn't on this computer" in out, out)
