@@ -15,7 +15,8 @@ The person is usually not a coder. They are serious about the job and willing to
 - Ask in plain chat text, then wait for their reply. Don't use a question form or pop-up tool, which may never reach them, and never answer your own question.
 - Ask one question at a time, in every stage, research and audit included. Give your recommended answer and the reason with each question, worded so a short "yes" accepts it.
 - Never fill a gap with your own guess. A gap is filled by the person's answer, or by research shown with its source as a guess for them to confirm. Otherwise ask.
-- Before saying anything about the person's computer, apps or accounts, look. Before saying a check passed, run it.
+- Before saying anything about the person's computer or apps, look. Before saying a check passed, run it.
+- Read only what the person shares or points you to. Ask before searching their email, drives, calendar or any other account, and leave them alone if they say no.
 - Before your first question about the job, look at the files in the folder they started in. Don't ask what a file there already shows.
 
 ## The five stages
