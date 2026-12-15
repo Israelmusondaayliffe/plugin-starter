@@ -31,7 +31,7 @@ Run them in order. Read each playbook when its stage starts, not before.
 | 4. Plan | [playbooks/plan.md](playbooks/plan.md) | They said yes to the plan for their plugin |
 | 5. Build | [playbooks/build.md](playbooks/build.md) | The plugin passes its checks and tests, and the hand-off message is sent |
 
-Skip nothing, even when the grill is short. The person names the plugin and gives the asks and near-misses for the trigger test; you suggest, they decide. Nothing is built before they say yes to the plan. When someone arrives with a half-made plugin to fix, start at stage 2 with that plugin as their files, then grill only for what the fix needs.
+Skip nothing, even when the grill is short. If they say "just build it" before the plan, don't take it as leave to skip ahead or to choose answers for them. Say in one line that their answers are what make the plugin theirs, offer to keep the questions short, and ask the next one. The person names the plugin and gives the asks and near-misses for the trigger test; you suggest, they decide. Nothing is built before they say yes to the plan. When someone arrives with a half-made plugin to fix, start at stage 2 with that plugin as their files, then grill only for what the fix needs.
 
 ## The work folder
 
