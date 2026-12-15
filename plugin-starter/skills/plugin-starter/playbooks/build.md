@@ -79,9 +79,9 @@ It passes when the plugin started on at least 2 of the 3 asks and on none of the
 
 If a session shows COULD NOT RUN, there is no result yet: nothing started. Follow the checker's note, which usually means running the same command where new sessions can start, and don't change the plugin for it.
 
-The sessions use the person's own setup, so their other skills may open too, and the checker names them. That's how it will be for real. Count only whether this plugin started.
+The sessions are walled off from the person's own setup: no memory, connectors, web, other skills or files outside the session's folder. Only this plugin is there, so the count is about it alone.
 
-If it fails, first read the transcript of each near-miss that started it, to see what in the description pulled it in. Then rewrite only the description, show them the new one, and run it again. Do this up to three times. If it still fails, tell them plainly that it may not start on its own every time, and show them how to start it by name. Don't keep rewriting.
+If it fails, first read the transcript of each near-miss that started it, to see what pulled it in. In Codex the session may have seen only the skill's name: if a near-miss on the same subject opened it, rename the skill for the place and form of its result, as the good-skill reference says. Otherwise rewrite only the description. Show them the change, and run it again. Do this up to three times. If it still fails, tell them plainly that it may not start on its own every time, and show them how to start it by name. Don't keep rewriting.
 
 Done when: the trigger test passed, or three rewrites were tried and they know how to start it by name.
 

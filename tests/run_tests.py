@@ -112,8 +112,9 @@ if log:
     if pdir:
         open(os.path.join(pdir, "written-by-session.txt"), "w").write("x")
     with open(log, "a") as f:
+        settings = json.load(open(args[args.index("--settings") + 1])) if "--settings" in args else {}
         f.write(json.dumps({"args": args, "cwd": os.path.realpath(os.getcwd()), "files": sorted(os.listdir(".")),
-                            "plugin_dir": pdir}) + "\n")
+                            "plugin_dir": pdir, "settings": settings}) + "\n")
 if loaded and "invoice" in prompt.lower():
     print(json.dumps({"type": "assistant", "message": {"content": [
         {"type": "tool_use", "name": "Skill", "input": {"skill": "weekly-update:weekly-update"}}]}}))
@@ -126,18 +127,21 @@ prompt = sys.argv[-1]
 if os.environ.get("FAKE_FAIL"):
     sys.stderr.write("Error: failed to initialize in-process app-server client: Operation not permitted (os error 1)\n")
     sys.exit(1)
-has_skill = os.path.isdir("../.agents/skills/weekly-update")
+home = os.environ.get("CODEX_HOME", "")
+has_skill = bool(home) and os.path.isdir(os.path.join(home, "skills", "weekly-update"))
 if os.environ.get("FAKE_LOG"):
+    config = open(os.path.join(home, "config.toml")).read() if home else ""
     with open(os.environ["FAKE_LOG"], "a") as f:
-        f.write(json.dumps({"app": "codex", "cwd_has_skills": os.path.isdir(".agents"),
-                            "parent_is_repo": os.path.isdir("../.git"),
+        f.write(json.dumps({"app": "codex", "args": sys.argv[1:], "cwd": os.path.realpath(os.getcwd()),
+                            "cwd_has_skills": os.path.isdir(".agents"), "home": home, "config": config,
+                            "auth_linked": os.path.islink(os.path.join(home, "auth.json")),
                             "files": sorted(os.listdir("."))}) + "\n")
 if has_skill and "rival" in prompt.lower():
     print(json.dumps({"type": "item.completed", "item": {"type": "command_execution",
         "command": "bash -lc 'cat ~/.codex/skills/rival-helper/SKILL.md'"}}))
 if has_skill and "invoice" in prompt.lower():
     print(json.dumps({"type": "item.completed", "item": {"type": "command_execution",
-        "command": "cat .agents/skills/weekly-update/SKILL.md"}}))
+        "command": "cat " + os.path.join(home, "skills", "weekly-update", "SKILL.md")}}))
 print(json.dumps({"type": "item.completed", "item": {"type": "agent_message",
     "text": "I could read skills/weekly-update/SKILL.md but chose not to."}}))
 '''
@@ -364,6 +368,10 @@ def main():
                       '"command":"rg --files --hidden .","aggregated_output":"./.agents/skills/weekly-update/SKILL.md"}}', False),
             ("codex", '{"type":"item.completed","item":{"type":"command_execution",'
                       '"command":"bash -lc \'head -12 .agents/skills/weekly-update/SKILL.md\'"}}', False),
+            ("codex", '{"type":"item.completed","item":{"type":"command_execution",'
+                      '"command":"/bin/zsh -lc \'pwd; ls -la; cat /h/skills/weekly-update/SKILL.md\'"}}', True),
+            ("codex", '{"type":"item.completed","item":{"type":"command_execution",'
+                      '"command":"cat /h/skills/weekly-update/SKILL.md&&ls"}}', True),
         ]
         for i, (app, text, expected) in enumerate(cases):
             path = os.path.join(tdir, "%d.jsonl" % i)
@@ -431,8 +439,9 @@ def main():
         check("every session gets a copy of the inputs",
               len(calls) == 8 and all("friday-notes.txt" in c["files"] for c in calls), str(calls)[:500])
         with_calls = [c for c in calls if c["plugin_dir"]]
-        check("sessions load a copy of the plugin inside their own folder",
-              len(with_calls) == 7 and all(c["plugin_dir"].startswith(c["cwd"] + os.sep) for c in with_calls),
+        check("sessions load a copy of the plugin from outside the folder they work in",
+              len(with_calls) == 7 and all(not c["plugin_dir"].startswith(c["cwd"] + os.sep)
+                                           and "--add-dir" in c["args"] for c in with_calls),
               str(with_calls)[:500])
         check("the real plugin is not changed by a session",
               not os.path.exists(os.path.join(scripted, "written-by-session.txt")))
@@ -449,9 +458,23 @@ def main():
         clog = os.path.join(tmp, "fake-codex-log.jsonl")
         run("trigger", scripted, "--tests", inp_tests, "--app", "codex", env=dict(env, FAKE_LOG=clog))
         ccalls = [json.loads(line) for line in open(clog)]
-        check("Codex sessions find the skill one level up, outside the folder they work in",
-              len(ccalls) == 6 and all(c["parent_is_repo"] and not c["cwd_has_skills"]
+        check("Codex sessions find the skill in a Codex home of their own, outside the folder they work in",
+              len(ccalls) == 6 and all(c["home"] and not c["cwd_has_skills"] and not c["cwd"].startswith(c["home"])
                                        and "friday-notes.txt" in c["files"] for c in ccalls), str(ccalls)[:500])
+        cfg = ccalls[0]["config"] if ccalls else ""
+        check("Codex test sessions are walled off: no memory, apps, plugins, web, network or files outside",
+              all(x in cfg for x in ('memories = false', 'apps = false', 'plugins = false', 'web_search = "disabled"',
+                                     'default_permissions = "plugin-test"', '":minimal" = "read"', 'enabled = false'))
+              and "--sandbox" not in ccalls[0]["args"] and "--ephemeral" in ccalls[0]["args"], cfg[:600])
+        check("Codex test sessions use the person's sign-in without copying it", all(c["auth_linked"] for c in ccalls)
+              or not os.path.exists(os.path.expanduser("~/.codex/auth.json")), str([c["auth_linked"] for c in ccalls]))
+        check("Codex trigger sessions may read but not write their folder",
+              '"." = "read"' in cfg, cfg[-300:])
+        check("Claude test sessions are walled off: restricted, no MCP, no web, no CLAUDE.md, memory or hooks",
+              all("--restricted" in c["args"] and "--strict-mcp-config" in c["args"] and "--no-session-persistence" in c["args"]
+                  and "WebSearch" in c["args"] and "WebFetch" in c["args"] for c in calls)
+              and all(c["settings"].get("autoMemoryEnabled") is False and c["settings"].get("disableAllHooks") is True
+                      and "**/CLAUDE.md" in c["settings"].get("claudeMdExcludes", []) for c in calls), str(calls[0]["args"]))
         edit_json(os.path.join(inp_tests, "asks.json"), inputs=["missing.txt"])
         code, out = run("compare", scripted, "--tests", inp_tests, "--app", "claude", env=lenv)
         check("compare refuses an input file that doesn't exist", code == 2 and "doesn't exist" in out, out)

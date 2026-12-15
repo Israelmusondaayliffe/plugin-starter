@@ -111,12 +111,12 @@ The interview, the build and the checks run in your normal session. The side-by-
 ## Tested so far
 
 - **Claude Code command line:** ten sample jobs on a Mac on 2026-12-13. Nine built a plugin, and all nine passed every check and every start test. The tenth stopped as intended, because the AI already did that job well.
-- **Codex command line:** three sample jobs on 2026-12-14 with GPT 6.3 Astra at high effort. Two passed every check. The third is the known issue below. The faults this run found in the checker are fixed in 0.1.3 to 0.1.5.
+- **Codex command line:** three sample jobs on 2026-12-14 with GPT 6.3 Astra at high effort. All three pass from 0.1.6. The bakery caption job now starts on 3 of 3 asks and 0 of 3 near-misses in both Codex and Claude Code, in test sessions walled off from the tester's own setup. Codex can show a skill's name without its description, so Plugin Starter now names each skill for the place and form of its result.
 - **Not tested live yet:** the Claude desktop app's Code tab and the Codex desktop app.
 
 ## Known issues
 
-- **Codex, close near-misses:** in one sample job, a bakery's Instagram-caption plugin also opened for "Write the chalkboard specials" in Codex. Version 0.1.5 changes how the start test is run, which may account for it, but it hasn't been rerun yet. If a plugin you make opens for a request that's close but different, Plugin Starter rewrites its description up to three times, then shows you how to start it by name.
+- **Codex, Plugin Starter's own name:** Codex can show skills by name only, so a request to install or check someone else's plugin may open Plugin Starter to look. It then answers the request as asked.
 - **Desktop apps:** install and first use in the Claude and Codex desktop apps haven't been checked yet.
 
 ## Uninstall
