@@ -87,3 +87,15 @@ codex plugin marketplace remove plugin-starter
 Uninstall Plugin Starter and any plugin it made, if anything was installed. Save the results file in Israel's dated outputs folder as `plugin-starter_codex-test-results_v1.md`, paste it into your final message, then delete `~/plugin-starter-test/` and any `plugin-starter-test-*` folders left in the temp folder. If deleting is refused, move them to the Trash and say so.
 
 Done when: nothing from this run is installed or left on disk outside the results file, and the final message lists what was removed.
+
+## Rerun of job 07 only
+
+Use this after a fix aimed at job 07, instead of steps 2 to 4. Same rules as above: same model and effort on every Codex command, don't edit Codex's settings, don't edit or push the repo, don't change its visibility.
+
+1. Clone the repo into `~/plugin-starter-test-07/repo`, run `python3 tests/run_tests.py`, and install Plugin Starter for the test as in step 2. Note the version Codex installed.
+2. Run job 07 from its opening message in a new folder, `~/plugin-starter-test-07/work`, answering from `tests/jobs/07-vague-marketing.md` as in step 3. Let Plugin Starter use all three description rewrites if it needs them.
+3. After each trigger run, open every near-miss transcript the checker marked as started and confirm it really read the skill. Note any other skills the checker lists as opened.
+4. Record in `plugin-starter_codex-job07-results_v1.md`: whether it narrowed before research, each description it tried, the trigger result for each (checker and your own reading), rewrites used, and the compare result.
+5. Clean up as in step 5, with `~/plugin-starter-test-07/` in place of `~/plugin-starter-test/`.
+
+Done when: job 07's made plugin started on at least 2 of 3 asks and 0 of 3 near-misses, or three rewrites were used and it still didn't; and nothing from the run is installed or left on disk outside the results file.

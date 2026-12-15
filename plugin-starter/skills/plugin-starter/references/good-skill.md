@@ -10,7 +10,8 @@ Read this before writing a skill. It describes what makes a skill work and ends 
    - **When to use it**, in the words the person actually types.
    - **When not to**, naming the near-misses from the grill.
    - **What it does**, in one short sentence.
-   Keep it under about 500 characters. Lead with the most common way they ask. Names and descriptions compete with every other installed skill for limited room, and long descriptions get cut.
+   Keep it under about 500 characters. Lead with the most common way they ask.
+   When a near-miss is about the same things for a different place or form (this week's bakes for the shop board, not for Instagram), open with the place and form the job is for, and name that near-miss in the person's words under when not to. An AI weighing a close request reads the first few words hardest. Names and descriptions compete with every other installed skill for limited room, and long descriptions get cut.
 
 3. **It is lean, and opens detail only when needed.** The main file holds what every run needs: the steps, the checks and the rules. Anything only some runs need, such as a long checklist, a style guide or a special case, goes in a reference file. The main file says exactly when to open it ("For a proposal over $10,000, read references/large-deals.md"). Main file under about 150 lines.
 
@@ -38,6 +39,7 @@ Read this before writing a skill. It describes what makes a skill work and ends 
 | Fault | Fix |
 |---|---|
 | Description says only what it does | Add when to use it and when not to, in the person's words |
+| A near-miss on the same subject keeps starting it | Lead with the place and form of the result, and name that near-miss word for word under when not to |
 | Description over 500 characters | Cut adjectives and repeated words; keep the triggers |
 | Steps like "be thorough" or "use best practice" | Replace with the person's actual check from the grill |
 | Main file over 150 lines | Move branch-only detail into a reference file with a clear "read when" |
