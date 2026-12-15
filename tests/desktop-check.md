@@ -1,6 +1,6 @@
 # Desktop app check, by computer use
 
-For a Claude Code session on Israel's Mac. Each desktop app is checked by the other agent using computer use: you (Claude Code) check the Codex desktop app, and Codex checks the Claude desktop app's Code tab. Do part A, then part B, never both at once, because both drive the same screen.
+For a Claude Code session on the maintainer's Mac. Each desktop app is checked by the other agent using computer use: you (Claude Code) check the Codex desktop app, and Codex checks the Claude desktop app's Code tab. Do part A, then part B, never both at once, because both drive the same screen.
 
 Rules for the whole run:
 - Use the repo clone at `~/plugin-starter-test-desktop/repo` (clone it from `Israelmusondaayliffe/plugin-starter`, main). Don't edit or push the repo or change its visibility.
@@ -43,4 +43,4 @@ Done when: Codex's run is recorded with screenshots, or the missing step is reco
 
 ## Clean up and report
 
-Delete `~/plugin-starter-test-desktop/` (move it to the Trash if deleting is refused) and any Codex session files this run left in `~/.codex/sessions/` for today. Save `plugin-starter_desktop-check-results_v1.md` in Israel's dated outputs folder, with each part's result, screenshots' locations and what was removed, and paste it into your final message.
+Delete `~/plugin-starter-test-desktop/` (move it to the Trash if deleting is refused) and any Codex session files this run left in `~/.codex/sessions/` for today. Save `plugin-starter_desktop-check-results_v1.md` in the maintainer's dated outputs folder, with each part's result, screenshots' locations and what was removed, and paste it into your final message.

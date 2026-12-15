@@ -1,6 +1,6 @@
 # Live test runbook (build plan step 5)
 
-For a Claude Code session on Israel's Mac, which he starts. Plan usage is spent on every turn, so keep tester answers short.
+For a Claude Code session on the maintainer's Mac, which they start. Plan usage is spent on every turn, so keep tester answers short.
 
 ## Rules for this run
 
@@ -68,7 +68,7 @@ Done when: all ten jobs are recorded, each against its "What must happen" line i
 
 ## 4. Desktop app
 
-In the Claude desktop app's Code tab, run job 01 once by hand-typed messages (or ask Israel to), up to the plan. Note anything that differs from the command line, especially whether the trigger test can start fresh sessions from there.
+In the Claude desktop app's Code tab, run job 01 once by hand-typed messages (or ask the maintainer to), up to the plan. Note anything that differs from the command line, especially whether the trigger test can start fresh sessions from there.
 
 Done when: one job reached the plan stage in the desktop app, and differences are recorded.
 
@@ -85,6 +85,6 @@ claude plugin uninstall plugin-starter@plugin-starter
 claude plugin marketplace remove plugin-starter
 ```
 
-Uninstall every made plugin and remove any catalog Plugin Starter created (for example `my-plugins`). Delete their leftover caches under `~/.claude/plugins/cache/` (`my-plugins`, `plugin-starter`) and the session history folders the test sessions left in `~/.claude/projects/` (names containing `plugin-starter-test` or `my-plugins`). Copy `results.md` somewhere Israel can read it (paste it into the session's final message), then delete `~/plugin-starter-test/` and any `plugin-starter-test-*` folders left in the temp folder.
+Uninstall every made plugin and remove any catalog Plugin Starter created (for example `my-plugins`). Delete their leftover caches under `~/.claude/plugins/cache/` (`my-plugins`, `plugin-starter`) and the session history folders the test sessions left in `~/.claude/projects/` (names containing `plugin-starter-test` or `my-plugins`). Copy `results.md` somewhere the maintainer can read it (paste it into the session's final message), then delete `~/plugin-starter-test/` and any `plugin-starter-test-*` folders left in the temp folder.
 
 Done when: `claude plugin list` (or `/plugin` in a session) shows none of these plugins, the folders are gone, and the final message lists what was removed.
