@@ -57,6 +57,8 @@ Write `tests/asks.json` from the grill:
 
 Copy the files the request works from into `tests/` and list them under `inputs`, by name. Each test session gets its own copy, so the real files are never touched. Leave `inputs` out if the request needs no files. The real request must hold every fact the plugin needs to finish, so the test shows a result and not a question.
 
+Copy the asks and near-misses from `notes.md` word for word. If any are missing there, ask the person for them now rather than writing your own.
+
 Done when: `tests/asks.json` has one complete real request with its input files, three asks and three near-misses, all from the grill.
 
 ### 6. Run the side-by-side test
@@ -75,7 +77,11 @@ Tell them this starts six fresh sessions, which uses their plan, and get their o
 
 It passes when the plugin started on at least 2 of the 3 asks and on none of the 3 near-misses. Code counts this from the sessions, not you. Tell them the counts in plain words, such as "it started on 3 of your 3 asks and on none of the 3 near-misses".
 
-If it fails, rewrite only the description, show them the new one, and run it again. Do this up to three times. If it still fails, tell them plainly that it may not start on its own every time, and show them how to start it by name. Don't keep rewriting.
+If a session shows COULD NOT RUN, there is no result yet: nothing started. Follow the checker's note, which usually means running the same command where new sessions can start, and don't change the plugin for it.
+
+The sessions use the person's own setup, so their other skills may open too, and the checker names them. That's how it will be for real. Count only whether this plugin started.
+
+If it fails, first read the transcript of each near-miss that started it, to see what in the description pulled it in. Then rewrite only the description, show them the new one, and run it again. Do this up to three times. If it still fails, tell them plainly that it may not start on its own every time, and show them how to start it by name. Don't keep rewriting.
 
 Done when: the trigger test passed, or three rewrites were tried and they know how to start it by name.
 

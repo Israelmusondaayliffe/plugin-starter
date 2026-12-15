@@ -63,6 +63,8 @@ You bring these from the research and from what you've seen in their files. Put 
 
 ## When the grill is done
 
+A short grill is fine when the audit already showed what's missing, but it still settles every item under "Also settle". Never pick the name or write the asks and near-misses yourself: offer yours as a suggestion and let them answer.
+
 Stop asking when all four kinds of knowledge are covered, the items under "Also settle" are answered, and your last few questions have turned up nothing that would change the plugin. Don't stop early because the list is long. They chose depth.
 
 Then read `notes.md` back to them in a short summary, grouped by the four kinds, and ask whether anything is wrong or missing.

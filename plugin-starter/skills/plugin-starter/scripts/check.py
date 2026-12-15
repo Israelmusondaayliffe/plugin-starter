@@ -34,6 +34,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -386,10 +387,67 @@ def privacy(plugin, names_file=None, cleared_file=None):
 
 # ---------------------------------------------------------------- sessions
 
+READ_COMMANDS = {"cat", "sed", "head", "tail", "less", "more", "nl", "bat", "awk", "view", "type",
+                 "get-content", "gc"}
+PEEK_LINES = 20  # reading this many lines or fewer only peeks at the description
+
+
+def expand_braces(word):
+    """a/{b,c}/d -> [a/b/d, a/c/d], as a shell would."""
+    m = re.search(r"\{([^{}]*,[^{}]*)\}", word)
+    if not m:
+        return [word]
+    out = []
+    for part in m.group(1).split(","):
+        out += expand_braces(word[:m.start()] + part + word[m.end():])
+    return out
+
+
+def is_peek(words):
+    """head -12 FILE, head -n 12 FILE or sed -n '1,12p' FILE read only the top of the file."""
+    prog = os.path.basename(words[0]).lower()
+    n = None
+    for i, w in enumerate(words[1:], start=1):
+        if prog == "head":
+            if re.fullmatch(r"-\d+", w):
+                n = int(w[1:])
+            elif w in ("-n", "--lines") and i + 1 < len(words) and words[i + 1].isdigit():
+                n = int(words[i + 1])
+            elif re.fullmatch(r"-n\d+|--lines=\d+", w):
+                n = int(re.sub(r"\D", "", w))
+        elif prog == "sed":
+            m = re.fullmatch(r"(\d+),(\d+)p", w)
+            if m and int(m.group(1)) <= 1:
+                n = int(m.group(2))
+    return n is not None and n <= PEEK_LINES
+
+
+def codex_read_skill(command, path_rx, depth=0):
+    """True if a shell command reads the skill's SKILL.md beyond a short peek."""
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        words = command.split()
+    # bash -lc '<inner command>' and the like: look inside.
+    if depth < 3 and len(words) >= 3 and os.path.basename(words[0]) in ("bash", "sh", "zsh") \
+            and words[1] in ("-c", "-lc", "-ic"):
+        return codex_read_skill(words[2], path_rx, depth + 1)
+    segment = []
+    for w in words + [";"]:
+        if w in ("|", "||", "&&", ";", "&"):
+            if segment and os.path.basename(segment[0]).lower() in READ_COMMANDS and not is_peek(segment):
+                if any(path_rx.search(x) for w2 in segment[1:] for x in expand_braces(w2)):
+                    return True
+            segment = []
+        else:
+            segment.append(w)
+    return False
+
+
 def skill_fired(transcript_text, skill, app):
     """True if a saved transcript shows the skill starting."""
     name_rx = re.compile(r"^(?:[\w.-]+:)?%s$" % re.escape(skill))
-    path_rx = re.compile(r"skills/%s/SKILL\.md" % re.escape(skill))
+    path_rx = re.compile(r"skills/%s/SKILL\.md(?![\w.-])" % re.escape(skill))
     for raw in transcript_text.splitlines():
         raw = raw.strip()
         if not raw:
@@ -415,9 +473,9 @@ def skill_fired(transcript_text, skill, app):
             if not isinstance(ev, dict) or not str(ev.get("type", "")).startswith("item."):
                 continue
             item = ev.get("item") or {}
-            if item.get("type") in ("agent_message", "reasoning", "user_message"):
-                continue
-            if path_rx.search(json.dumps(item)):
+            # Only the command itself counts, never its output: a search that prints
+            # the skill's path has not opened the skill.
+            if item.get("type") == "command_execution" and codex_read_skill(str(item.get("command", "")), path_rx):
                 return True
     return False
 
@@ -438,6 +496,51 @@ def final_reply(transcript_text, app):
             if item.get("type") == "agent_message" and isinstance(item.get("text"), str):
                 reply = item["text"]
     return reply
+
+
+def other_skills(transcript_text, skill, app):
+    """Names of other skills a session opened, so the person can see what competed."""
+    found = set()
+    any_rx = re.compile(r"skills/([\w.-]+)/SKILL\.md(?![\w.-])")
+    for raw in transcript_text.splitlines():
+        try:
+            ev = json.loads(raw)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(ev, dict):
+            continue
+        if app == "claude":
+            msg = ev.get("message") if isinstance(ev.get("message"), dict) else {}
+            for item in msg.get("content") or []:
+                if isinstance(item, dict) and item.get("type") == "tool_use" and item.get("name") == "Skill":
+                    inp = item.get("input") or {}
+                    name = str(inp.get("skill") or inp.get("name") or "").split(":")[-1]
+                    if name:
+                        found.add(name)
+        else:
+            item = ev.get("item") or {}
+            if item.get("type") == "command_execution":
+                cmd = str(item.get("command", ""))
+                for name in set(any_rx.findall(" ".join(expand_braces(cmd)))):
+                    if codex_read_skill(cmd, re.compile(r"skills/%s/SKILL\.md(?![\w.-])" % re.escape(name))):
+                        found.add(name)
+    found.discard(skill)
+    return sorted(found)
+
+
+def could_not_run(result, app):
+    """A session that ended in an error and left no reply never really ran."""
+    return bool(result["error"]) and not final_reply(result["transcript"], app) \
+        and not skill_fired(result["transcript"], "\x00", app)
+
+
+def sandbox_hint(results):
+    blocked = os.environ.get("CODEX_SANDBOX") or any(
+        "Operation not permitted" in (r.get("error") or "") for r in results)
+    if not blocked:
+        return ""
+    return ("These sessions look blocked by the app's own sandbox. Run the same command where new sessions "
+            "can start: ask the person to approve running it outside the sandbox, or to paste it into a terminal.")
 
 
 SCRIPT_RUNNERS = {".py": ("python3", "python"), ".sh": ("bash", "sh"), ".js": ("node",)}
@@ -479,7 +582,8 @@ def session_command(app, prompt, plugin, with_plugin, max_turns, can_write=False
         cmd += APP_ARGS + ["--allowedTools"] + allowed
         return cmd
     sandbox = "workspace-write" if can_write else "read-only"
-    return ["codex", "exec", "--json", "--skip-git-repo-check", "--sandbox", sandbox] + APP_ARGS + [prompt]
+    # --ephemeral keeps test sessions out of the person's Codex session history.
+    return ["codex", "exec", "--json", "--skip-git-repo-check", "--ephemeral", "--sandbox", sandbox] + APP_ARGS + [prompt]
 
 
 def run_session(app, prompt, plugin, skill_dirs, with_plugin, timeout, max_turns, dry_run,
@@ -625,21 +729,37 @@ def cmd_trigger(a):
                 continue
             with open(os.path.join(out_dir, "%s-%d.jsonl" % (kind, i)), "w", encoding="utf-8") as f:
                 f.write(r["transcript"])
-            rows.append({"kind": kind, "n": i, "prompt": prompt, "started": fired, "error": r["error"]})
-            print("%-9s %d  %-11s %s%s" % (kind, i, "STARTED" if fired else "not started", prompt[:60],
-                                           ("  (%s)" % r["error"]) if r["error"] else ""))
+            failed = could_not_run(r, a.app)
+            others = other_skills(r["transcript"], asks["skill"], a.app)
+            rows.append({"kind": kind, "n": i, "prompt": prompt, "started": fired, "could_not_run": failed,
+                         "other_skills_opened": others, "error": r["error"]})
+            status = "COULD NOT RUN" if failed else ("STARTED" if fired else "not started")
+            print("%-9s %d  %-13s %s%s%s" % (kind, i, status, prompt[:60],
+                                             ("  (also opened: %s)" % ", ".join(others)) if others else "",
+                                             ("  (%s)" % r["error"]) if r["error"] else ""))
     if a.dry_run:
         return 0
     hits = sum(1 for r in rows if r["kind"] == "ask" and r["started"])
     false_hits = sum(1 for r in rows if r["kind"] == "near-miss" and r["started"])
     errors = sum(1 for r in rows if r["error"])
-    passed = hits >= 2 and false_hits == 0
+    failed = sum(1 for r in rows if r["could_not_run"])
+    passed = hits >= 2 and false_hits == 0 and failed == 0
     result = {"app": a.app, "skill": asks["skill"], "asks_started": hits, "near_misses_started": false_hits,
-              "sessions_with_errors": errors, "passed": passed, "runs": rows}
+              "sessions_with_errors": errors, "sessions_that_could_not_run": failed, "passed": passed, "runs": rows}
     with open(os.path.join(out_dir, "results.json"), "w", encoding="utf-8") as f:
         json.dump(result, f, indent=2)
+    if failed:
+        print("\n%d of 6 session(s) could not run, so there is no result yet. Not passed." % failed)
+        hint = sandbox_hint(rows)
+        if hint:
+            print(hint)
+        print("Transcripts and results: %s" % out_dir)
+        return 1
     print("\nStarted on %d of 3 asks and %d of 3 near-misses. %s" % (hits, false_hits,
                                                                     "Passed." if passed else "Not passed."))
+    if any(r["other_skills_opened"] for r in rows):
+        print("Other skills of the person's own setup also opened in some sessions. They compete with this one "
+              "wherever it's installed, so count a near-miss only by whether this skill started.")
     if errors:
         print("%d session(s) ended with an error; read the transcripts in %s before trusting this result." % (errors, out_dir))
     print("Transcripts and results: %s" % out_dir)
@@ -663,6 +783,7 @@ def cmd_compare(a):
     out_dir = os.path.join(a.tests, "runs", "compare-%s-%s" % (a.app, stamp()))
     if not a.dry_run:
         os.makedirs(out_dir)
+    broken = []
     for label, with_plugin in (("with", True), ("without", False)):
         r = run_session(a.app, asks["real_request"], plugin, skill_dirs, with_plugin, a.timeout, 15, a.dry_run,
                         inputs=asks["_inputs"], can_write=True)
@@ -674,11 +795,22 @@ def cmd_compare(a):
         reply = final_reply(r["transcript"], a.app)
         with open(os.path.join(out_dir, "%s.md" % label), "w", encoding="utf-8") as f:
             f.write(reply)
+        if could_not_run(r, a.app):
+            broken.append(r)
+            print("%s plugin: the session COULD NOT RUN  (%s)" % (label.capitalize(), r["error"]))
+            continue
         note = ""
         if label == "with":
             note = " (the skill %s)" % ("started" if skill_fired(r["transcript"], asks["skill"], a.app) else "did NOT start")
         print("%s plugin: saved %s.md, %d characters%s%s" % (label.capitalize(), label, len(reply), note,
                                                              ("  (%s)" % r["error"]) if r["error"] else ""))
+    if broken:
+        print("No comparison yet: %d session(s) could not run." % len(broken))
+        hint = sandbox_hint(broken)
+        if hint:
+            print(hint)
+        print("Transcripts: %s" % out_dir)
+        return 1
     if not a.dry_run:
         print("Both replies: %s. The person judges which is better." % out_dir)
     return 0

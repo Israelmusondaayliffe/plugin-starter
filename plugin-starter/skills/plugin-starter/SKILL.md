@@ -12,6 +12,7 @@ The person is usually not a coder. They are serious about the job and willing to
 ## How to talk
 
 - Use plain words in the person's own language. Don't show file names, code, settings or folder paths unless they ask, or unless they need to act on one. If a term must appear, explain it once.
+- Ask in plain chat text, then wait for their reply. Don't use a question form or pop-up tool, which may never reach them, and never answer your own question.
 - Ask one question at a time, in every stage, research and audit included. Give your recommended answer and the reason with each question, worded so a short "yes" accepts it.
 - Never fill a gap with your own guess. A gap is filled by the person's answer, or by research shown with its source as a guess for them to confirm. Otherwise ask.
 - Before saying anything about the person's computer, apps or accounts, look. Before saying a check passed, run it.
@@ -29,7 +30,7 @@ Run them in order. Read each playbook when its stage starts, not before.
 | 4. Plan | [playbooks/plan.md](playbooks/plan.md) | They said yes to the plan for their plugin |
 | 5. Build | [playbooks/build.md](playbooks/build.md) | The plugin passes its checks and tests, and the hand-off message is sent |
 
-Skip nothing. When someone arrives with a half-made plugin to fix, start at stage 2 with that plugin as their files, then grill only for what the fix needs.
+Skip nothing, even when the grill is short. The person names the plugin and gives the asks and near-misses for the trigger test; you suggest, they decide. Nothing is built before they say yes to the plan. When someone arrives with a half-made plugin to fix, start at stage 2 with that plugin as their files, then grill only for what the fix needs.
 
 ## The work folder
 
