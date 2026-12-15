@@ -591,9 +591,14 @@ def run_session(app, prompt, plugin, skill_dirs, with_plugin, timeout, max_turns
     """Runs one fresh session in a new folder holding copies of the inputs and,
     with the plugin, a copy of the plugin. The folder is deleted after."""
     tmp = os.path.realpath(tempfile.mkdtemp(prefix="plugin-starter-test-"))
+    # Codex sessions work in a subfolder, with the skill one level up, where Codex
+    # still finds it but a session looking around its own folder doesn't open it
+    # by accident, as an installed skill would sit outside the person's folder.
+    workdir = os.path.join(tmp, "work") if app == "codex" else tmp
+    os.makedirs(workdir, exist_ok=True)
     try:
         for src in inputs:
-            dest = os.path.join(tmp, os.path.basename(src.rstrip(os.sep)))
+            dest = os.path.join(workdir, os.path.basename(src.rstrip(os.sep)))
             if os.path.isdir(src):
                 shutil.copytree(src, dest)
             else:
@@ -604,16 +609,17 @@ def run_session(app, prompt, plugin, skill_dirs, with_plugin, timeout, max_turns
             plugin_copy = os.path.join(tmp, ".plugin-under-test", os.path.basename(plugin.rstrip(os.sep)))
             shutil.copytree(plugin, plugin_copy)
         if app == "codex" and with_plugin:
-            # Codex finds skills in <repo root>/.agents/skills, so the folder is made a repo.
+            # Codex finds skills in .agents/skills from its folder up to the repo root,
+            # so the outer folder is made a repo.
             for d in skill_dirs:
                 shutil.copytree(d, os.path.join(tmp, ".agents", "skills", os.path.basename(d)))
-            if shutil.which("git"):
-                subprocess.run(["git", "init", "-q", tmp], check=False)
+        if app == "codex" and shutil.which("git"):
+            subprocess.run(["git", "init", "-q", tmp], check=False)
         cmd = session_command(app, prompt, plugin_copy, with_plugin, max_turns, can_write)
         if dry_run:
             return {"command": cmd, "transcript": "", "error": None}
         try:
-            proc = subprocess.run(cmd, cwd=tmp, capture_output=True, text=True, timeout=timeout)
+            proc = subprocess.run(cmd, cwd=workdir, capture_output=True, text=True, timeout=timeout)
             err = None if proc.returncode == 0 else ("exit %d: %s" % (proc.returncode, proc.stderr.strip()[-300:]))
             return {"command": cmd, "transcript": proc.stdout, "error": err}
         except subprocess.TimeoutExpired as e:

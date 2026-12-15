@@ -126,7 +126,12 @@ prompt = sys.argv[-1]
 if os.environ.get("FAKE_FAIL"):
     sys.stderr.write("Error: failed to initialize in-process app-server client: Operation not permitted (os error 1)\n")
     sys.exit(1)
-has_skill = os.path.isdir(".agents/skills/weekly-update")
+has_skill = os.path.isdir("../.agents/skills/weekly-update")
+if os.environ.get("FAKE_LOG"):
+    with open(os.environ["FAKE_LOG"], "a") as f:
+        f.write(json.dumps({"app": "codex", "cwd_has_skills": os.path.isdir(".agents"),
+                            "parent_is_repo": os.path.isdir("../.git"),
+                            "files": sorted(os.listdir("."))}) + "\n")
 if has_skill and "rival" in prompt.lower():
     print(json.dumps({"type": "item.completed", "item": {"type": "command_execution",
         "command": "bash -lc 'cat ~/.codex/skills/rival-helper/SKILL.md'"}}))
@@ -441,6 +446,12 @@ def main():
         check("trigger sessions may read but not write or run scripts",
               all("acceptEdits" not in c["args"] and "Read" in c["args"] and not any(a.startswith("Bash(") for a in c["args"])
                   for c in trigger_calls), str(trigger_calls[0]["args"]))
+        clog = os.path.join(tmp, "fake-codex-log.jsonl")
+        run("trigger", scripted, "--tests", inp_tests, "--app", "codex", env=dict(env, FAKE_LOG=clog))
+        ccalls = [json.loads(line) for line in open(clog)]
+        check("Codex sessions find the skill one level up, outside the folder they work in",
+              len(ccalls) == 6 and all(c["parent_is_repo"] and not c["cwd_has_skills"]
+                                       and "friday-notes.txt" in c["files"] for c in ccalls), str(ccalls)[:500])
         edit_json(os.path.join(inp_tests, "asks.json"), inputs=["missing.txt"])
         code, out = run("compare", scripted, "--tests", inp_tests, "--app", "claude", env=lenv)
         check("compare refuses an input file that doesn't exist", code == 2 and "doesn't exist" in out, out)

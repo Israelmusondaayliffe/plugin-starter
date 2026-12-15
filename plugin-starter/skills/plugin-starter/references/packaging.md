@@ -144,7 +144,7 @@ The Claude and ChatGPT desktop apps may keep their own plugin lists. Check that 
 
 The checker's `trigger` and `compare` commands test a plugin without installing it:
 - Claude Code: each test starts a fresh command-line session in a temporary folder that holds a copy of the plugin, loaded with `claude -p --plugin-dir <copy>` for that one session only. The session may read files in that folder. In `compare` it may also write there (`--permission-mode acceptEdits`) and run the plugin's own scripts, each allowed by name. Nothing outside the folder is allowed without asking, and a test session can't ask, so it is refused.
-- Codex: each test copies the skill into a temporary folder's `.agents/skills/`, where Codex finds skills for that folder, and starts `codex exec` there, read-only for `trigger` and able to write in that folder for `compare`. The temporary folder is deleted afterwards.
+- Codex: each test copies the skill into a temporary folder's `.agents/skills/` and starts `codex exec` in a `work` folder inside it, where Codex still finds the skill but a session looking around its own folder doesn't open it by accident. Test sessions are read-only for `trigger`, and in `compare` they may write in their `work` folder. The temporary folder is deleted afterwards.
 - Both apps: files listed under `inputs` in `tests/asks.json` are copied into each session's folder first.
 
 Claude Code also has a full test tool, `claude plugin eval`, that runs prompts with and without a plugin and checks whether a skill started. It's useful for bigger test suites. Its reports are published to claude.ai unless `--no-publish` is passed, so always pass `--no-publish`, and keep its `evals/` folder out of the installed plugin.
