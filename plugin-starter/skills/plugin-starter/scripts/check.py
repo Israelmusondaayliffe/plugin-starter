@@ -444,10 +444,14 @@ def codex_read_skill(command, path_rx, depth=0):
             and words[1] in ("-c", "-lc", "-ic"):
         return codex_read_skill(words[2], path_rx, depth + 1)
     segment = []
+    folder = ""  # where an earlier 'cd' in the same command moved to
     for w in words + [";"]:
         if w in ("|", "||", "&&", ";", "&"):
-            if segment and os.path.basename(segment[0]).lower() in READ_COMMANDS and not is_peek(segment):
-                if any(path_rx.search(x) for w2 in segment[1:] for x in expand_braces(w2)):
+            if segment and segment[0] == "cd" and len(segment) > 1:
+                folder = os.path.join(folder, segment[1])
+            elif segment and os.path.basename(segment[0]).lower() in READ_COMMANDS and not is_peek(segment):
+                if any(path_rx.search(x) or path_rx.search(os.path.join(folder, x))
+                       for w2 in segment[1:] for x in expand_braces(w2)):
                     return True
             segment = []
         else:

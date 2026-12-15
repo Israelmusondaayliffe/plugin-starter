@@ -372,6 +372,10 @@ def main():
                       '"command":"/bin/zsh -lc \'pwd; ls -la; cat /h/skills/weekly-update/SKILL.md\'"}}', True),
             ("codex", '{"type":"item.completed","item":{"type":"command_execution",'
                       '"command":"cat /h/skills/weekly-update/SKILL.md&&ls"}}', True),
+            ("codex", '{"type":"item.completed","item":{"type":"command_execution",'
+                      '"command":"/bin/zsh -lc \'cd ../h/skills/weekly-update && find . && cat SKILL.md\'"}}', True),
+            ("codex", '{"type":"item.completed","item":{"type":"command_execution",'
+                      '"command":"cd ../h/skills/other && cat SKILL.md"}}', False),
         ]
         for i, (app, text, expected) in enumerate(cases):
             path = os.path.join(tdir, "%d.jsonl" % i)
