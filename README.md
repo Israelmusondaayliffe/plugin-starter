@@ -110,11 +110,14 @@ The interview, the build and the checks run in your normal session. The side-by-
 
 ## Tested so far
 
-- **Live test:** ten sample jobs, run on a Mac in the Claude Code command line on 2026-12-13. Nine built a plugin, and all nine passed every check and every start test. The tenth stopped as intended, because the AI already did that job well. The fixes from that test are in version 0.1.1.
-- **Not tested live yet:**
-  - Codex;
-  - the Claude and ChatGPT desktop apps;
-  - uploading a made plugin to Claude chat or ChatGPT.
+- **Claude Code command line:** ten sample jobs on a Mac on 2026-12-13. Nine built a plugin, and all nine passed every check and every start test. The tenth stopped as intended, because the AI already did that job well.
+- **Codex command line:** three sample jobs on 2026-12-14 with GPT 6.3 Astra at high effort. Two passed every check. The third is the known issue below. The faults this run found in the checker are fixed in 0.1.3 to 0.1.5.
+- **Not tested live yet:** the Claude desktop app's Code tab and the Codex desktop app.
+
+## Known issues
+
+- **Codex, close near-misses:** in one sample job, a bakery's Instagram-caption plugin also opened for "Write the chalkboard specials" in Codex. Version 0.1.5 changes how the start test is run, which may account for it, but it hasn't been rerun yet. If a plugin you make opens for a request that's close but different, Plugin Starter rewrites its description up to three times, then shows you how to start it by name.
+- **Desktop apps:** install and first use in the Claude and Codex desktop apps haven't been checked yet.
 
 ## Uninstall
 

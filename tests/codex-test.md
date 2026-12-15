@@ -1,6 +1,6 @@
 # Codex test runbook (build plan step 7)
 
-For a Claude Code session on Israel's Mac, which he starts. It drives Codex from the command line. Every Codex call uses GPT 6.3 Astra at high effort. Plan usage is spent on every turn, so keep tester answers short.
+For a Claude Code session on the maintainer's Mac, which they start. It drives Codex from the command line. Every Codex call uses GPT 6.3 Astra at high effort. Plan usage is spent on every turn, so keep tester answers short.
 
 ## Rules for this run
 
@@ -34,7 +34,7 @@ codex plugin marketplace add ~/plugin-starter-test/repo
 codex plugin --help
 ```
 
-If the command line can install a plugin without the interactive `/plugins` screen, install Plugin Starter that way and confirm it's listed. If it can't, record that, and give each work folder the skill instead: make the folder a git repo and copy `plugin-starter/skills/plugin-starter` into its `.agents/skills/`. The installs through `/plugins` and the desktop Plugins tab are Israel's to check by hand.
+If the command line can install a plugin without the interactive `/plugins` screen, install Plugin Starter that way and confirm it's listed. If it can't, record that, and give each work folder the skill instead: make the folder a git repo and copy `plugin-starter/skills/plugin-starter` into its `.agents/skills/`. The installs through `/plugins` and the desktop Plugins tab are the maintainer's to check by hand.
 
 Done when: Codex can see the Plugin Starter skill, by install or by the work-folder copy, and the results file says which.
 
@@ -84,7 +84,7 @@ Done when: its findings, or the fact that it isn't available, are in the results
 codex plugin marketplace remove plugin-starter
 ```
 
-Uninstall Plugin Starter and any plugin it made, if anything was installed. Save the results file in Israel's dated outputs folder as `plugin-starter_codex-test-results_v1.md`, paste it into your final message, then delete `~/plugin-starter-test/` and any `plugin-starter-test-*` folders left in the temp folder. If deleting is refused, move them to the Trash and say so.
+Uninstall Plugin Starter and any plugin it made, if anything was installed. Save the results file in the maintainer's dated outputs folder as `plugin-starter_codex-test-results_v1.md`, paste it into your final message, then delete `~/plugin-starter-test/` and any `plugin-starter-test-*` folders left in the temp folder. If deleting is refused, move them to the Trash and say so.
 
 Done when: nothing from this run is installed or left on disk outside the results file, and the final message lists what was removed.
 
