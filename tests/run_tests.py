@@ -123,7 +123,13 @@ print(json.dumps({"type": "result", "result": "Reply " + ("with" if loaded else 
     codex = r'''#!/usr/bin/env python3
 import json, os, sys
 prompt = sys.argv[-1]
+if os.environ.get("FAKE_FAIL"):
+    sys.stderr.write("Error: failed to initialize in-process app-server client: Operation not permitted (os error 1)\n")
+    sys.exit(1)
 has_skill = os.path.isdir(".agents/skills/weekly-update")
+if has_skill and "rival" in prompt.lower():
+    print(json.dumps({"type": "item.completed", "item": {"type": "command_execution",
+        "command": "bash -lc 'cat ~/.codex/skills/rival-helper/SKILL.md'"}}))
 if has_skill and "invoice" in prompt.lower():
     print(json.dumps({"type": "item.completed", "item": {"type": "command_execution",
         "command": "cat .agents/skills/weekly-update/SKILL.md"}}))
@@ -345,6 +351,14 @@ def main():
                       '"text":"see skills/weekly-update/SKILL.md"}}', False),
             ("codex", '{"type":"item.completed","item":{"type":"command_execution",'
                       '"command":"cat .agents/skills/other/SKILL.md"}}', False),
+            ("codex", '{"type":"item.completed","item":{"type":"command_execution",'
+                      '"command":"cat .agents/skills/weekly-update/{SKILL.md,examples/acme.md}"}}', True),
+            ("codex", '{"type":"item.completed","item":{"type":"command_execution",'
+                      '"command":"/bin/zsh -lc \'nl -ba .agents/skills/weekly-update/SKILL.md | sed -n 1,80p\'"}}', True),
+            ("codex", '{"type":"item.completed","item":{"type":"command_execution",'
+                      '"command":"rg --files --hidden .","aggregated_output":"./.agents/skills/weekly-update/SKILL.md"}}', False),
+            ("codex", '{"type":"item.completed","item":{"type":"command_execution",'
+                      '"command":"bash -lc \'head -12 .agents/skills/weekly-update/SKILL.md\'"}}', False),
         ]
         for i, (app, text, expected) in enumerate(cases):
             path = os.path.join(tdir, "%d.jsonl" % i)
@@ -440,6 +454,22 @@ def main():
         lines = [l for l in out.splitlines() if l.startswith("would run:")]
         check("extra app settings reach every Codex session, before the request",
               code == 0 and len(lines) == 6 and all(" -m test-model " in l for l in lines), out)
+        check("Codex test sessions stay out of the person's session history",
+              all(" --ephemeral " in l for l in lines), out)
+        fail_tests = os.path.join(tmp, "tests-fail")
+        write_asks(fail_tests)
+        code, out = run("trigger", good, "--tests", fail_tests, "--app", "codex", env=dict(env, FAKE_FAIL="1"))
+        check("trigger says sessions could not run, and doesn't pass, when the sandbox blocks them",
+              code == 1 and out.count("COULD NOT RUN") == 6 and "no result yet" in out
+              and "sandbox" in out and "Started on" not in out, out)
+        code, out = run("compare", good, "--tests", fail_tests, "--app", "codex", env=dict(env, FAKE_FAIL="1"))
+        check("compare says sessions could not run instead of asking for a judgment",
+              code == 1 and "COULD NOT RUN" in out and "judges" not in out, out)
+        rival_tests = os.path.join(tmp, "tests-rival")
+        write_asks(rival_tests, misses=("Ask the rival helper", "Poem", "Weather"))
+        code, out = run("trigger", good, "--tests", rival_tests, "--app", "codex", env=env)
+        check("trigger names other skills that opened, without counting them as this one",
+              code == 0 and "also opened: rival-helper" in out and "0 of 3 near-misses" in out, out)
         code, out = run("trigger", good, "--tests", os.path.join(tmp, "tests-claude"), "--app", "codex",
                         env=dict(os.environ, PATH=""))
         check("trigger says plainly when the app isn't installed", code == 3 and "isn't on this computer" in out, out)
