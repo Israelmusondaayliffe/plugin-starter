@@ -117,7 +117,6 @@ The interview, the build and the checks run in your normal session. The side-by-
 ## Known issues
 
 - **Codex, requests about someone else's plugin:** Codex can show skills by name only, so a request to install or check someone else's plugin may open Plugin Starter to look. It then answers the request as asked. Renaming the skill didn't stop it: with nothing attached, Codex reads whatever installed skills might be the plugin in question.
-- **"Just build it" during the interview:** in one desktop check, Plugin Starter treated "Build it" as leave to fill the rest of the interview with its own defaults. Answer its questions to get a plugin made your way.
 
 ## Uninstall
 
