@@ -114,9 +114,9 @@ The interview, the build and the checks run in your normal session. The side-by-
 - **Codex command line:** three sample jobs on 2026-12-14 with GPT 6.3 Astra at high effort. All three pass from 0.1.6. The bakery caption job now starts on 3 of 3 asks and 0 of 3 near-misses in both Codex and Claude Code, in test sessions walled off from the tester's own setup. Codex can show a skill's name without its description, so Plugin Starter now names each skill for the place and form of its result.
 - **Desktop apps, by computer use, on 2026-12-15:** in the Codex desktop app, Plugin Starter installed from the Plugins tab, was listed under `@`, and started from a plain request. In the Claude desktop app's Code tab, it was listed under `/plugin-starter` and started from a plain request. In both, it asked one question at a time with a recommended answer and asked first where to keep the work.
 
-## Known issues
+## Good to know
 
-- **Codex, requests about someone else's plugin:** Codex can show skills by name only, so a request to install or check someone else's plugin may open Plugin Starter to look. It then answers the request as asked. Renaming the skill didn't stop it: with nothing attached, Codex reads whatever installed skills might be the plugin in question.
+- **Codex and other plugins:** Codex can show skills by name only, so a request to install or check someone else's plugin may open Plugin Starter to look. It then answers the request as asked.
 
 ## Uninstall
 
