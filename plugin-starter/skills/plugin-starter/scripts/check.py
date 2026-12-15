@@ -22,6 +22,9 @@ Commands:
   run with the plugin, a copy of the plugin. The session may read files there.
   In compare it may also write there and run the plugin's own scripts. It can't
   change the real plugin or the person's files. The folder is deleted after.
+  Sessions are walled off from the person's own setup: no memory, MCP servers,
+  connectors, web, hooks, CLAUDE.md or other skills and plugins, and no files
+  outside the session's folder. Codex sessions get a Codex home of their own.
   fired TRANSCRIPT --skill NAME --app claude|codex
       Says whether a saved session transcript shows the skill starting.
 
@@ -422,12 +425,20 @@ def is_peek(words):
     return n is not None and n <= PEEK_LINES
 
 
+def shell_words(command):
+    """Splits a command into words, with ; | && || and & as words of their own even
+    when they touch a word, as in 'pwd; cat SKILL.md'."""
+    try:
+        lex = shlex.shlex(command, posix=True, punctuation_chars=";&|")
+        lex.whitespace_split = True
+        return list(lex)
+    except ValueError:
+        return re.findall(r"[;&|]+|[^\s;&|]+", command)
+
+
 def codex_read_skill(command, path_rx, depth=0):
     """True if a shell command reads the skill's SKILL.md beyond a short peek."""
-    try:
-        words = shlex.split(command)
-    except ValueError:
-        words = command.split()
+    words = shell_words(command)
     # bash -lc '<inner command>' and the like: look inside.
     if depth < 3 and len(words) >= 3 and os.path.basename(words[0]) in ("bash", "sh", "zsh") \
             and words[1] in ("-c", "-lc", "-ic"):
@@ -565,25 +576,108 @@ def script_rules(plugin_copy):
 # Extra command-line settings passed to every test session, such as a model choice.
 APP_ARGS = []
 
+# Test sessions are walled off from the person's own setup: no memory, no
+# connectors or MCP servers, no web, no other skills or plugins, and no files
+# outside the session's own folder. Only the plugin under test is there, as it
+# would be for anyone who installs it, so the count is about the plugin alone.
+NO_WEB_TOOLS = ["WebSearch", "WebFetch"]
+CLAUDE_TEST_SETTINGS = {
+    "claudeMdExcludes": ["**/CLAUDE.md", "**/CLAUDE.local.md", "**/.claude/rules/**"],
+    "autoMemoryEnabled": False,
+    "disableAllHooks": True,
+}
+CODEX_FEATURES_OFF = ("apps", "memories", "chronicle", "plugins", "remote_plugin", "plugin_sharing",
+                      "recommended_plugins", "browser_use", "browser_use_external", "in_app_browser",
+                      "computer_use", "goals", "hooks")
 
-def session_command(app, prompt, plugin, with_plugin, max_turns, can_write=False):
+
+def person_codex_home():
+    return os.path.realpath(os.path.expanduser(os.environ.get("CODEX_HOME") or "~/.codex"))
+
+
+def codex_model_lines(home):
+    """The person's own model and reasoning settings, so tests run on what they use."""
+    try:
+        text = read_text(os.path.join(home, "config.toml"))
+    except OSError:
+        return []
+    lines = []
+    for line in text.splitlines():
+        if line.lstrip().startswith("["):
+            break
+        if re.match(r"^(model|model_reasoning_effort|model_provider)\s*=", line):
+            lines.append(line)
+    return lines
+
+
+def codex_test_home(tmp, skill_dirs, can_write):
+    """A Codex home made for one test session: the person's sign-in, their model,
+    the skills under test and nothing else of theirs."""
+    home = os.path.join(tmp, "codex-home")
+    os.makedirs(os.path.join(home, "skills"))
+    real = person_codex_home()
+    auth = os.path.join(real, "auth.json")
+    if os.path.exists(auth):
+        os.symlink(auth, os.path.join(home, "auth.json"))
+    for d in skill_dirs:
+        # Installed skills sit outside the person's folder, so these do too.
+        shutil.copytree(d, os.path.join(home, "skills", os.path.basename(d)))
+    lines = codex_model_lines(real) + [
+        'web_search = "disabled"',
+        'approval_policy = "never"',
+        'default_permissions = "plugin-test"',
+        "",
+        "[features]",
+    ] + ["%s = false" % f for f in CODEX_FEATURES_OFF] + [
+        "",
+        "[permissions.plugin-test.filesystem]",
+        '":minimal" = "read"',
+        "%s = \"read\"" % json.dumps(home),
+        "",
+        '[permissions.plugin-test.filesystem.":workspace_roots"]',
+        '"." = "%s"' % ("write" if can_write else "read"),
+        "",
+        "[permissions.plugin-test.network]",
+        "enabled = false",
+    ]
+    with open(os.path.join(home, "config.toml"), "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+    return home
+
+
+def claude_test_files(tmp):
+    no_mcp = os.path.join(tmp, ".no-mcp.json")
+    settings = os.path.join(tmp, ".test-settings.json")
+    with open(no_mcp, "w", encoding="utf-8") as f:
+        json.dump({"mcpServers": {}}, f)
+    with open(settings, "w", encoding="utf-8") as f:
+        json.dump(CLAUDE_TEST_SETTINGS, f)
+    return no_mcp, settings
+
+
+def session_command(app, prompt, plugin, with_plugin, max_turns, can_write=False, claude_files=None):
     """plugin is the copy inside the session's own folder. Sessions may read
     there; with can_write they may also write there and run the plugin's scripts."""
     if app == "claude":
         cmd = ["claude", "-p", prompt, "--output-format", "stream-json", "--verbose",
-               "--max-turns", str(max_turns)]
+               "--max-turns", str(max_turns), "--restricted", "--no-session-persistence", "--strict-mcp-config"]
+        if claude_files:
+            cmd += ["--mcp-config", claude_files[0], "--settings", claude_files[1]]
         if can_write:
             cmd += ["--permission-mode", "acceptEdits"]
         if with_plugin:
-            cmd += ["--plugin-dir", plugin]
+            # --add-dir lets the skill read its own examples and scripts there.
+            cmd += ["--plugin-dir", plugin, "--add-dir", plugin]
         allowed = ["Read", "Glob", "Grep"]
-        if with_plugin and can_write:
-            allowed += script_rules(plugin)
-        cmd += APP_ARGS + ["--allowedTools"] + allowed
+        scripts = script_rules(plugin) if with_plugin and can_write else []
+        if scripts:
+            # --restricted removes Bash unless named; the rules below still allow only these scripts.
+            cmd += ["--tools", "default"]
+        cmd += APP_ARGS + ["--disallowedTools"] + NO_WEB_TOOLS + ["--allowedTools"] + allowed + scripts
         return cmd
-    sandbox = "workspace-write" if can_write else "read-only"
+    # The test home's own permission profile sets what the session may read and write.
     # --ephemeral keeps test sessions out of the person's Codex session history.
-    return ["codex", "exec", "--json", "--skip-git-repo-check", "--ephemeral", "--sandbox", sandbox] + APP_ARGS + [prompt]
+    return ["codex", "exec", "--json", "--skip-git-repo-check", "--ephemeral"] + APP_ARGS + [prompt]
 
 
 def run_session(app, prompt, plugin, skill_dirs, with_plugin, timeout, max_turns, dry_run,
@@ -591,10 +685,10 @@ def run_session(app, prompt, plugin, skill_dirs, with_plugin, timeout, max_turns
     """Runs one fresh session in a new folder holding copies of the inputs and,
     with the plugin, a copy of the plugin. The folder is deleted after."""
     tmp = os.path.realpath(tempfile.mkdtemp(prefix="plugin-starter-test-"))
-    # Codex sessions work in a subfolder, with the skill one level up, where Codex
-    # still finds it but a session looking around its own folder doesn't open it
-    # by accident, as an installed skill would sit outside the person's folder.
-    workdir = os.path.join(tmp, "work") if app == "codex" else tmp
+    # The session works in a subfolder. The plugin sits beside it, outside, as an
+    # installed plugin sits outside the person's folder, so a session looking
+    # around its own folder doesn't open the plugin by accident.
+    workdir = os.path.join(tmp, "work")
     os.makedirs(workdir, exist_ok=True)
     try:
         for src in inputs:
@@ -604,22 +698,21 @@ def run_session(app, prompt, plugin, skill_dirs, with_plugin, timeout, max_turns
             else:
                 shutil.copy2(src, dest)
         plugin_copy = plugin
-        if app == "claude" and with_plugin:
-            # A copy inside the session's folder can be read, and changed without touching the real plugin.
-            plugin_copy = os.path.join(tmp, ".plugin-under-test", os.path.basename(plugin.rstrip(os.sep)))
-            shutil.copytree(plugin, plugin_copy)
-        if app == "codex" and with_plugin:
-            # Codex finds skills in .agents/skills from its folder up to the repo root,
-            # so the outer folder is made a repo.
-            for d in skill_dirs:
-                shutil.copytree(d, os.path.join(tmp, ".agents", "skills", os.path.basename(d)))
-        if app == "codex" and shutil.which("git"):
-            subprocess.run(["git", "init", "-q", tmp], check=False)
-        cmd = session_command(app, prompt, plugin_copy, with_plugin, max_turns, can_write)
+        env = dict(os.environ)
+        claude_files = None
+        if app == "claude":
+            claude_files = claude_test_files(tmp)
+            if with_plugin:
+                # A copy outside the session's folder can be read, and changed without touching the real plugin.
+                plugin_copy = os.path.join(tmp, ".plugin-under-test", os.path.basename(plugin.rstrip(os.sep)))
+                shutil.copytree(plugin, plugin_copy)
+        else:
+            env["CODEX_HOME"] = codex_test_home(tmp, skill_dirs if with_plugin else [], can_write)
+        cmd = session_command(app, prompt, plugin_copy, with_plugin, max_turns, can_write, claude_files)
         if dry_run:
             return {"command": cmd, "transcript": "", "error": None}
         try:
-            proc = subprocess.run(cmd, cwd=workdir, capture_output=True, text=True, timeout=timeout)
+            proc = subprocess.run(cmd, cwd=workdir, capture_output=True, text=True, timeout=timeout, env=env)
             err = None if proc.returncode == 0 else ("exit %d: %s" % (proc.returncode, proc.stderr.strip()[-300:]))
             return {"command": cmd, "transcript": proc.stdout, "error": err}
         except subprocess.TimeoutExpired as e:

@@ -6,7 +6,7 @@ Read this before writing a skill. It describes what makes a skill work and ends 
 
 1. **It owns one job.** One kind of starting point, one kind of finished result. "Turns a client's rough notes into a one-page proposal" is one job. "Helps with sales" is a dozen.
 
-2. **Its description gets it started at the right moments.** The AI sees only the name and description until it decides to open the skill. So the description has to say, in this order:
+2. **Its name and description get it started at the right moments.** The AI sees only the name and description until it decides to open the skill, and in Codex it may see only the name. So the name says the place and form of the result (`instagram-caption`, not `bake-caption`), and the description has to say, in this order:
    - **When to use it**, in the words the person actually types.
    - **When not to**, naming the near-misses from the grill.
    - **What it does**, in one short sentence.
@@ -39,7 +39,7 @@ Read this before writing a skill. It describes what makes a skill work and ends 
 | Fault | Fix |
 |---|---|
 | Description says only what it does | Add when to use it and when not to, in the person's words |
-| A near-miss on the same subject keeps starting it | Lead with the place and form of the result, and name that near-miss word for word under when not to |
+| A near-miss on the same subject keeps starting it | Name the skill for the place and form of its result (`instagram-caption`, not `bake-caption`; the plugin keeps its own name), lead the description with them, and name that near-miss word for word under when not to |
 | Description over 500 characters | Cut adjectives and repeated words; keep the triggers |
 | Steps like "be thorough" or "use best practice" | Replace with the person's actual check from the grill |
 | Main file over 150 lines | Move branch-only detail into a reference file with a clear "read when" |
